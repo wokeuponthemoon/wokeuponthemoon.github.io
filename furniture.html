@@ -61,7 +61,7 @@ const products=[
 ];
 let active=products[0], variant=active.defaultVariant,color=0,mode='3d',plane='front',cart=[],toastTimer;
 let yaw=-0.52,pitch=.29,zoom=1,spin=false,dirty=true,lastFrame=0,rafPending=false;
-const canvas=$('#scene'), blue=$('#blueprint'), stage=$('#stage');
+let canvas=$('#scene'); const blue=$('#blueprint'), stage=$('#stage');let software=false;
 const money=n=>new Intl.NumberFormat('ru-RU').format(n)+' ₽';
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
 const col=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
@@ -75,7 +75,7 @@ function rounded(cx,cy,cz,w,h,d,r,tint,mat=0,rx=0,ry=0,rz=0){
  const half=[w/2,h/2,d/2],rad=Math.min(r,...half)*.999,inner=half.map(x=>x-rad);
  function rotate(p){let [x,y,z]=p;if(rx){const t=y;y=t*Math.cos(rx)-z*Math.sin(rx);z=t*Math.sin(rx)+z*Math.cos(rx)}if(ry){const t=x;x=t*Math.cos(ry)+z*Math.sin(ry);z=-t*Math.sin(ry)+z*Math.cos(ry)}if(rz){const t=x;x=t*Math.cos(rz)-y*Math.sin(rz);y=t*Math.sin(rz)+y*Math.cos(rz)}return[x,y,z]}
  function point(axis,sign,i,j){const axes=[0,1,2].filter(a=>a!==axis),p=[0,0,0];p[axis]=sign*half[axis];p[axes[0]]=i;p[axes[1]]=j;const q=p.map((v,k)=>clamp(v,-inner[k],inner[k])),n=norm(sub(p,q));let pos=rotate(q.map((v,k)=>v+n[k]*rad));return [pos.map((v,k)=>v+[cx,cy,cz][k]),rotate(n)]}
- const steps=(size,rr)=>{const a=[];for(let i=0;i<=7;i++)a.push(-size+i*rr/7);if(size>rr+.001)a.push(size-rr);for(let i=1;i<=7;i++)a.push(size-rr+i*rr/7);return a};
+ const steps=(size,rr)=>{const a=[],n=software?4:7;for(let i=0;i<=n;i++)a.push(-size+i*rr/n);if(size>rr+.001)a.push(size-rr);for(let i=1;i<=n;i++)a.push(size-rr+i*rr/n);return a};
  for(let a=0;a<3;a++)for(let sign of [-1,1]){const axes=[0,1,2].filter(i=>i!==a),U=steps(half[axes[0]],rad),V=steps(half[axes[1]],rad);for(let i=0;i<U.length-1;i++)for(let j=0;j<V.length-1;j++){let A=point(a,sign,U[i],V[j]),B=point(a,sign,U[i+1],V[j]),C=point(a,sign,U[i+1],V[j+1]),D=point(a,sign,U[i],V[j+1]);quad(A[0],B[0],C[0],D[0],A[1],B[1],C[1],D[1],mat,tint)}}
 }
 function cylinder(cx,cy,cz,rx,rz,h,tint,mat=1,taper=.88,bevel=.035){
@@ -106,7 +106,7 @@ function build(p,vi,ci){const model=p.variants[vi],w=model.w/100,d=model.d/100,h
  }
  return {data:new Float32Array(verts),shadowCount,model};
 }
-const gl=canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:false,preserveDrawingBuffer:true});let renderer=null,currentMesh=null;
+let gl=null;try{gl=canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:false,preserveDrawingBuffer:true})}catch{};let renderer=null,currentMesh=null;
 if(gl){
  const vs=`attribute vec3 aPos,aNormal,aColor;attribute float aMat,aAlpha;uniform mat4 uMatrix;varying vec3 vNormal,vColor,vPos;varying float vMat,vAlpha;void main(){vNormal=aNormal;vColor=aColor;vPos=aPos;vMat=aMat;vAlpha=aAlpha;gl_Position=uMatrix*vec4(aPos,1.);}`;
  const fs=`precision highp float;varying vec3 vNormal,vColor,vPos;varying float vMat,vAlpha;uniform vec3 uEye;
@@ -126,10 +126,46 @@ if(gl){
  gl.viewport(0,0,width,height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(uM,false,matrix);gl.uniform3fv(uE,new Float32Array(eye));gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.drawArrays(gl.TRIANGLES,0,mesh.shadowCount);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.drawArrays(gl.TRIANGLES,mesh.shadowCount,mesh.data.length/11-mesh.shadowCount);
  }};}catch(e){console.warn('3D unavailable',e)}
 }
+// CPU rasterizer: an orthographic 3D camera, smooth vertex lighting and per-pixel
+// depth testing. It uses the same procedural geometry as WebGL, not a 2D image.
+if(!renderer){
+ const replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);canvas=replacement;
+ const context=canvas.getContext('2d',{alpha:true}),off=document.createElement('canvas'),out=off.getContext('2d',{alpha:true});
+ if(context&&out){
+  software=true;
+  const L=norm([-.75,1.25,1]),L2=norm([1,.55,-.9]);
+  let im=null,zbuf=null,projected=null;
+  renderer={upload(){},draw(mesh,width,height,yaw,pitch,scale){
+   const ratio=Math.min(1,780/Math.max(width,height)),W=Math.max(2,Math.round(width*ratio)),H=Math.max(2,Math.round(height*ratio));
+   if(off.width!==W||off.height!==H||!im){off.width=W;off.height=H;im=out.createImageData(W,H);zbuf=new Float32Array(W*H)}
+   im.data.fill(0);zbuf.fill(Infinity);
+   const v=mesh.model,center=[0,v.h/200,0],distance=5,eye=[Math.sin(yaw)*Math.cos(pitch)*distance,center[1]+Math.sin(pitch)*distance,Math.cos(yaw)*Math.cos(pitch)*distance],f=norm(sub(center,eye)),r=norm(cross(f,[0,1,0])),u=cross(r,f),view=f.map(n=>-n),half=norm(L.map((n,i)=>n+view[i])),aspect=W/H,fitW=Math.max(v.w,v.d)/100,size=Math.max(v.h/100*1.8,fitW*1.10/Math.min(aspect,1.8),v.d/100*.92)*1.12/scale,k=H/size;
+   const ex=dot(r,eye),ey=dot(u,eye),ez=dot(f,eye),px=(x,y,z)=>W*.5+k*(x*r[0]+y*r[1]+z*r[2]-ex),py=(x,y,z)=>H*.5-k*(x*u[0]+y*u[1]+z*u[2]-ey);
+   const data=mesh.data,begin=mesh.shadowCount,count=data.length/11,P=7;
+   if(!projected||projected.length<count*P)projected=new Float32Array(count*P);const p=projected;
+   for(let i=begin;i<count;i++){const j=i*11,o=i*P,x=data[j],y=data[j+1],z=data[j+2],nx=data[j+3],ny=data[j+4],nz=data[j+5],mat=data[j+9];p[o]=px(x,y,z);p[o+1]=py(x,y,z);p[o+2]=x*f[0]+y*f[1]+z*f[2]-ez;
+    const facing=nx*view[0]+ny*view[1]+nz*view[2];p[o+6]=facing;
+    const a=Math.max(0,nx*L[0]+ny*L[1]+nz*L[2]),b=Math.max(0,nx*L2[0]+ny*L2[1]+nz*L2[2]),up=.5+.5*ny,occ=.72+.28*clamp((y-.06)/.54,0,1),rim=Math.pow(1-Math.max(facing,0),3)*.075,spec=Math.pow(Math.max(0,nx*half[0]+ny*half[1]+nz*half[2]),mat>.5?32:12)*(mat>.5?.20:.052),light=(.39+a*.57+b*.20+up*.16)*occ;
+    for(let c=0;c<3;c++)p[o+3+c]=clamp((data[j+6+c]*light+spec+rim*[.69,.77,.94][c])*255,0,255);
+   }
+   const rgba=im.data;
+   for(let i=begin;i<count;i+=3){let a=i*P,b=a+P,c=b+P;if(p[a+6]+p[b+6]+p[c+6]<-.04)continue;const ax=p[a],ay=p[a+1],bx=p[b],by=p[b+1],cx=p[c],cy=p[c+1],den=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);if(Math.abs(den)<.002)continue;const inv=1/den,minX=Math.max(0,Math.floor(Math.min(ax,bx,cx))),maxX=Math.min(W-1,Math.ceil(Math.max(ax,bx,cx))),minY=Math.max(0,Math.floor(Math.min(ay,by,cy))),maxY=Math.min(H-1,Math.ceil(Math.max(ay,by,cy))),stepA=(by-cy)*inv,stepB=(cy-ay)*inv;
+    for(let yy=minY;yy<=maxY;yy++){let wa=((by-cy)*(minX+.5-cx)+(cx-bx)*(yy+.5-cy))*inv,wb=((cy-ay)*(minX+.5-cx)+(ax-cx)*(yy+.5-cy))*inv;
+     for(let xx=minX;xx<=maxX;xx++,wa+=stepA,wb+=stepB){const wc=1-wa-wb;if(wa<-.00001||wb<-.00001||wc<-.00001)continue;const idx=yy*W+xx,depth=wa*p[a+2]+wb*p[b+2]+wc*p[c+2];if(depth>=zbuf[idx])continue;zbuf[idx]=depth;const j=idx*4,grain=(((xx*1719)^(yy*31337))&7)-3.5;rgba[j]=wa*p[a+3]+wb*p[b+3]+wc*p[c+3]+grain;rgba[j+1]=wa*p[a+4]+wb*p[b+4]+wc*p[c+4]+grain;rgba[j+2]=wa*p[a+5]+wb*p[b+5]+wc*p[c+5]+grain;rgba[j+3]=255;}
+    }
+   }
+   out.putImageData(im,0,0);context.clearRect(0,0,width,height);context.save();context.scale(width/W,height/H);
+   const footX=px(0,0,0),footY=py(0,0,0),rw=k*(Math.abs(Math.cos(yaw))*v.w+Math.abs(Math.sin(yaw))*v.d)/200,rh=Math.max(k*.045,k*Math.sin(Math.max(.12,pitch))*(Math.abs(Math.sin(yaw))*v.w+Math.abs(Math.cos(yaw))*v.d)/200);
+   for(const [x,y,a,b,alpha] of [[footX,footY+4,rw*1.18,rh*1.2,.30],[footX,footY,rw*.97,rh*.87,.32]]){context.save();context.translate(x,y);context.scale(Math.max(1,a),Math.max(1,b));const g=context.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,'rgba(16,18,24,'+alpha+')');g.addColorStop(.52,'rgba(16,18,24,'+(alpha*.62)+')');g.addColorStop(1,'rgba(16,18,24,0)');context.fillStyle=g;context.beginPath();context.arc(0,0,1,0,Math.PI*2);context.fill();context.restore()}
+   context.drawImage(off,0,0,W,H);context.restore();
+  }};
+ }
+}
+
 function sizeCanvas(c){let dpr=Math.min(devicePixelRatio||1,1.75),w=Math.max(1,Math.round(stage.clientWidth*dpr)),h=Math.max(1,Math.round(stage.clientHeight*dpr));if(c.width!==w||c.height!==h){c.width=w;c.height=h}return[w,h]}
 function ensure3d(){if(!renderer)return;currentMesh=build(active,variant,color);renderer.upload(currentMesh);invalidate()}
 function invalidate(){dirty=true;if(!rafPending){rafPending=true;requestAnimationFrame(frame)}}
-function frame(t){rafPending=false;if(mode!=='3d'||!renderer)return;if(spin){yaw+=(lastFrame?Math.min(t-lastFrame,40):0)*.00055;dirty=true}lastFrame=t;if(dirty){const [w,h]=sizeCanvas(canvas);renderer.draw(currentMesh,w,h,yaw,pitch,zoom);dirty=false}if(spin)invalidate()}
+function frame(t){rafPending=false;if(mode!=='3d'||!renderer)return;if(spin&&software&&lastFrame&&t-lastFrame<28){invalidate();return}if(spin){yaw+=(lastFrame?Math.min(t-lastFrame,50):0)*.00055;dirty=true}lastFrame=t;if(dirty){const [w,h]=sizeCanvas(canvas);renderer.draw(currentMesh,w,h,yaw,pitch,zoom);dirty=false}if(spin)invalidate()}
 function draw2d(){
  const [W,H]=sizeCanvas(blue),ctx=blue.getContext('2d'),v=active.variants[variant],dpr=W/stage.clientWidth,c=active.colors[color].hex,scale=Math.min((W-100*dpr)/(v.w/100),(H-180*dpr)/((plane==='front'?v.h:v.d)/100));const w=v.w/100*scale,h=(plane==='front'?v.h:v.d)/100*scale,x=(W-w)/2,y=(H-h)/2+12*dpr;
  ctx.clearRect(0,0,W,H);ctx.save();ctx.translate(x,y);
@@ -167,6 +203,6 @@ function updateCart(){const list=$('#cart-items');list.replaceChildren();let tot
 $('#add-cart').onclick=()=>{let v=active.variants[variant],key=[active.id,variant,color].join(':'),item=cart.find(x=>x.key===key);if(item)item.qty++;else cart.push({key,name:active.name,variant:v.name,color:active.colors[color].name,price:v.price,qty:1});updateCart();$('#toast').textContent='Конфигурация добавлена в корзину';$('#toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),2200)};
 $('#cart-open').onclick=()=>{$('#cart').showModal()};$('#cart-close').onclick=()=>$('#cart').close();$('#cart').addEventListener('click',e=>{if(e.target===$('#cart')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()}});
 makeCards();refresh();if(renderer){if(!new URLSearchParams(location.search).has('preview'))makeThumbnails();setMode('3d')}else{$('#mode-3d').disabled=true;$('#scene-status').textContent='3D недоступно на этом устройстве. Доступен 2D-чертёж.';setMode('2d');makeThumbnails()}updateCart();
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();renderer=null;$('#mode-3d').disabled=true;setMode('2d');$('#scene-status').textContent='3D недоступно. Перезагрузите страницу для восстановления.'});
+if(gl&&!software)canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();renderer=null;$('#mode-3d').disabled=true;setMode('2d');$('#scene-status').textContent='3D недоступно. Перезагрузите страницу для восстановления.'});
 </script>
 </body></html>
