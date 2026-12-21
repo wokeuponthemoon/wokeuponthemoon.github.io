@@ -46,7 +46,7 @@
   window.addEventListener('resize',resize,{passive:true});
   document.addEventListener('visibilitychange',visibility);
   reduced.addEventListener?.('change',motionChange);
-  if(!ctx){button.focus({preventScroll:true});return}
+  if(!ctx){intro.focus({preventScroll:true});return}
   // The text is painted into a transparent bitmap, sliced, and sampled.
   // Every disintegration particle starts in a real, visible part of a letter.
   const source = document.createElement('canvas'), glyph = source.getContext('2d',{willReadFrequently:true});
@@ -115,7 +115,7 @@
     try{
       const tex=document.createElement('canvas');tex.width=1152;tex.height=440;
       const tctx=tex.getContext('2d');
-      const coast=[.415,.45,.51,.55,.61,.66,.695,.70,.70];
+      const coast=[.388,.425,.485,.53,.585,.635,.675,.68,.68];
       tctx.translate(0,tex.height);tctx.scale(1,-1);
       const n=tex.width/4;
       for(let i=0;i<n;i++){
@@ -125,7 +125,7 @@
       }
       tctx.setTransform(1,0,0,1,0,0);tctx.globalCompositeOperation='destination-in';
       const mask=tctx.createLinearGradient(0,0,0,tex.height);
-      mask.addColorStop(0,'rgba(255,255,255,0)');mask.addColorStop(.025,'rgba(255,255,255,.35)');mask.addColorStop(.085,'#fff');mask.addColorStop(1,'#fff');
+      mask.addColorStop(0,'rgba(255,255,255,0)');mask.addColorStop(.035,'rgba(255,255,255,.19)');mask.addColorStop(.12,'#fff');mask.addColorStop(1,'#fff');
       tctx.fillStyle=mask;tctx.fillRect(0,0,tex.width,tex.height);
       texture=tex;if(!motionAllowed)draw(performance.now());
     }catch{}
@@ -141,14 +141,15 @@
     return base+Math.sin(u*48-t*2.7)*amp*.10;
   }
   function wave(t,p){
-    const strip=width>900?7:5;
+    const strip=width>900?5:4;
     if(texture){
       const tx=texture.width/width;
       for(let x=0;x<width;x+=strip){
         const y=waveY(x+strip*.5,t,p);
         const h=Math.max(130,height-y+7);
-        const sx=clamp(x*tx,0,texture.width-1),sw=Math.min((strip+1)*tx,texture.width-sx);
-        ctx.drawImage(texture,sx,0,sw,texture.height,x,y,strip+1,h);
+        const left=Math.round(x*ratio)/ratio,right=Math.min(canvas.width,Math.round((x+strip)*ratio))/ratio;
+        const sx=clamp(left*tx,0,texture.width-1),sw=Math.min((right-left)*tx,texture.width-sx);
+        if(sw>0&&right>left)ctx.drawImage(texture,sx,0,sw,texture.height,left,y,right-left,h);
       }
     }else{
       // A procedural gradient fallback is visible even if the image cannot load.
@@ -223,5 +224,5 @@
   // Rebuild after the embedded font has loaded; no platform font mismatch.
   document.fonts?.load('700 100px StudioDisplay').then(()=>{if(!done&&!started){logo();draw(performance.now())}}).catch(()=>{});
   if(!motionAllowed)draw(performance.now());
-  button.focus({preventScroll:true});
+  intro.focus({preventScroll:true});
 })();
