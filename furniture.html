@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#232526">
 <title>SILVR. — предметы пространства</title>
-<meta name="description" content="Демонстрационный магазин дизайнерской мебели с интерактивным 3D-конфигуратором. CreAte by Vadim.">
+<meta name="description" content="Демонстрационный магазин дизайнерской мебели с интерактивным 3D-конфигуратором. EleForss Studios.">
 <style>
 :root{color-scheme:dark;--onyx:#232526;--silver:#757f9a;--ink:#eef0f3;--muted:#b1bac8;--line:#ffffff1a;--surface:#292c30;--accent:#c6d0e6}
 *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:18px}body{margin:0;background:#1a1c1e;color:var(--ink);font:15px/1.5 Arial,Helvetica,sans-serif;overflow-x:hidden}button,input,select{font:inherit}button{cursor:pointer;color:inherit}a{color:inherit;text-decoration:none}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #b9c9ed;outline-offset:3px}h1,h2,h3,p{margin:0}button{border:0}button:disabled{opacity:.5;cursor:default}
@@ -27,7 +27,7 @@ dialog{background:#25282d;color:#eef0f3;border:1px solid #b3bed64d;max-width:min
 </style>
 </head>
 <body>
-<div class="demo-top"><a href="./">← CreAte by Vadim</a><span>ДЕМОНСТРАЦИОННЫЙ МАГАЗИН</span></div>
+<div class="demo-top"><a href="./">← EleForss Studios</a><span>ДЕМОНСТРАЦИОННЫЙ МАГАЗИН</span></div>
 <header class="nav"><a href="#" class="wordmark" aria-label="SILVR, главная">SILVR<span>.</span></a><nav aria-label="Навигация"><a href="#config">Конфигуратор</a><a href="#collection">Коллекция</a><a href="#studio">О студии</a></nav><button type="button" class="cart-trigger" id="cart-open" aria-label="Открыть корзину">Корзина <b id="cart-count">0</b></button></header>
 <main>
 <section class="intro"><div><p class="kicker">SILVR. / INTERIOR OBJECTS</p><h1>Форма, которая<br><i>остаётся.</i></h1></div><p>Мебель с характером. Соберите свою конфигурацию — исследуйте форму, оттенки и пропорции в 3D.</p></section>
@@ -46,7 +46,7 @@ dialog{background:#25282d;color:#eef0f3;border:1px solid #b3bed64d;max-width:min
 <section class="collection" id="collection"><div class="section-head"><div><p class="kicker">THE COLLECTION</p><h2>Предметы пространства.</h2></div><p>Выберите предмет, чтобы открыть его в конфигураторе и посмотреть все варианты.</p></div><div class="catalog-filters" id="catalog-filters" role="group" aria-label="Категории мебели"><button data-category="all" aria-pressed="true">Все</button><button data-category="sofa" aria-pressed="false">Диваны</button><button data-category="chair" aria-pressed="false">Кресла</button><button data-category="table" aria-pressed="false">Столы</button></div>
 <div class="cards" id="cards"></div></section>
 <section class="manifesto" id="studio"><h2>Меньше шума.<br>Больше <span style="color:#a8b4cf">формы.</span></h2><div><p>SILVR. — авторский дизайн-концепт магазина современной мебели. Вся геометрия моделей создаётся прямо в браузере: вращайте предмет, меняйте цвет и изучайте его в двух проекциях.</p><div class="material-strip" aria-hidden="true"></div></div></section>
-</main><footer><a class="foot-logo" href="#">SILVR.</a><span>© 2026 · Концепт CreAte by Vadim</span><a href="./">В портфолио ↗</a></footer>
+</main><footer><a class="foot-logo" href="#">SILVR.</a><span>© 2026 · Концепт EleForss Studios</span><a href="./">В портфолио ↗</a></footer>
 <dialog id="cart"><div class="dialog-head"><h2>Ваша корзина</h2><button class="close" id="cart-close" aria-label="Закрыть корзину">×</button></div><div id="cart-items"></div><div class="cart-total"><span>Итого</span><span id="cart-total"></span></div><p class="notice">Это демонстрационная корзина. Никаких оплат или реальных заказов.</p></dialog><div class="toast" id="toast" role="status"></div>
 <script>
 'use strict';
